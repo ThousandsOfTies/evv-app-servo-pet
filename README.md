@@ -1,4 +1,4 @@
-# gar-servo-pet
+# evv-app-servo-pet
 
 Application source repository for **GarServoPet**, a four-axis desk robot built
 around an NXP FRDM-IMX91S, a PCA9685 PWM controller, and four SG90 servos.
@@ -21,10 +21,10 @@ open until the chassis design is selected.
 ## Repository boundary
 
 ```text
-gar-servo-pet              application code and behavior
+evv-app-servo-pet              application code and behavior
 GarServoPet/hardware       Product-specific wiring and servo calibration
-gar-tools/targets/*        reusable Target Pack support
+evv-tools/targets/*        reusable Target Pack support
 GaplessAgentRuntime        build, artifact, simulation, and deployment contracts
 ```
 
-GarServoPet includes this repository as `sources/gar-servo-pet`.
+GarServoPet includes this repository as `repos/app`.
