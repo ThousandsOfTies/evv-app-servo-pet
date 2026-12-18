@@ -1,4 +1,4 @@
-import { TelemetryTransport } from '../../../../gar-tools/web-simulator/components/telemetry-transport.mjs';
+import { TelemetryTransport } from '../../../../tools/web-simulator/components/telemetry-transport.mjs';
 import { demoState } from './demo-model.mjs';
 
 // Product adapter: four-servo preview and PCA9685 bridge envelope.
