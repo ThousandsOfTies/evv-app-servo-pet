@@ -3,17 +3,17 @@
 set -eu
 
 app_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-: "${GAR_SERVOCTL_BIN:=$app_dir/gar-servoctl}"
-: "${GAR_I2C_CONFIG:=$app_dir/hardware/i2c.csv}"
-: "${GAR_SERVO_CONFIG:=$app_dir/hardware/servo-calibration.csv}"
+: "${EVV_SERVOCTL_BIN:=$app_dir/gar-servoctl}"
+: "${EVV_I2C_CONFIG:=$app_dir/hardware/i2c.csv}"
+: "${EVV_SERVO_CONFIG:=$app_dir/hardware/servo-calibration.csv}"
 
-export GAR_I2C_CONFIG GAR_SERVO_CONFIG
+export EVV_I2C_CONFIG EVV_SERVO_CONFIG
 
 # Physical Target lifecycle adapters invoke run without arguments. Validate
 # the Product configuration and stay alive without opening I2C or energizing
 # any servo. Explicit arguments retain the one-command CLI behavior.
 if [ "$#" -eq 0 ]; then
-    "$GAR_SERVOCTL_BIN" validate
+    "$EVV_SERVOCTL_BIN" validate
     service_stop=0
     service_child=""
     stop_service() {
@@ -32,4 +32,4 @@ if [ "$#" -eq 0 ]; then
     exit 0
 fi
 
-exec "$GAR_SERVOCTL_BIN" "$@"
+exec "$EVV_SERVOCTL_BIN" "$@"

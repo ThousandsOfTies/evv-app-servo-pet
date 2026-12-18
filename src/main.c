@@ -15,16 +15,16 @@
 #include <time.h>
 #include <unistd.h>
 
-#define GAR_DEFAULT_STOP_REQUEST "/run/gar-servo-pet.stop"
-#define GAR_EMERGENCY_OFF_REPEATS 6U
-#define GAR_EMERGENCY_OFF_INTERVAL_MS 20U
-#define GAR_EMERGENCY_LOCK_ATTEMPTS 100U
-#define GAR_AIR_WALK_SERVO_COUNT 4U
-#define GAR_AIR_WALK_MAX_AMPLITUDE 250U
-#define GAR_AIR_WALK_MAX_CYCLES 5U
-#define GAR_AIR_WALK_MIN_STEP_MS 250U
-#define GAR_AIR_WALK_MAX_STEP_MS 2000U
-#define GAR_AIR_WALK_MAX_PAUSE_MS 500U
+#define EVV_DEFAULT_STOP_REQUEST "/run/gar-servo-pet.stop"
+#define EVV_EMERGENCY_OFF_REPEATS 6U
+#define EVV_EMERGENCY_OFF_INTERVAL_MS 20U
+#define EVV_EMERGENCY_LOCK_ATTEMPTS 100U
+#define EVV_AIR_WALK_SERVO_COUNT 4U
+#define EVV_AIR_WALK_MAX_AMPLITUDE 250U
+#define EVV_AIR_WALK_MAX_CYCLES 5U
+#define EVV_AIR_WALK_MIN_STEP_MS 250U
+#define EVV_AIR_WALK_MAX_STEP_MS 2000U
+#define EVV_AIR_WALK_MAX_PAUSE_MS 500U
 
 struct cli_context {
     const char *i2c_config_path;
@@ -35,11 +35,11 @@ static volatile sig_atomic_t interrupted = 0;
 
 static const char *stop_request_path(void)
 {
-    const char *configured = getenv("GAR_SERVO_STOP_FILE");
+    const char *configured = getenv("EVV_SERVO_STOP_FILE");
 
     return configured != NULL && *configured != '\0'
                ? configured
-               : GAR_DEFAULT_STOP_REQUEST;
+               : EVV_DEFAULT_STOP_REQUEST;
 }
 
 static int write_stop_request(void)
@@ -119,9 +119,9 @@ static void usage(FILE *stream)
         "--step-ms N --hold-ms N --ack-all --ack-position-known\n"
         "\n"
         "CONFIG:\n"
-        "  --i2c-config PATH       i2c.csv (or GAR_I2C_CONFIG)\n"
+        "  --i2c-config PATH       i2c.csv (or EVV_I2C_CONFIG)\n"
         "  --servo-config PATH     servo-calibration.csv "
-        "(or GAR_SERVO_CONFIG)\n"
+        "(or EVV_SERVO_CONFIG)\n"
         "\n"
         "Motion position is normalized to -1000..1000. Every motion command "
         "ends with outputs off.\n");
@@ -179,14 +179,14 @@ static int require_paths(const struct cli_context *context, bool servo_needed)
 }
 
 static int load_i2c(const struct cli_context *context,
-                    struct gar_i2c_config *i2c)
+                    struct evv_i2c_config *i2c)
 {
     char error[512];
 
     if (require_paths(context, false) != 0) {
         return -1;
     }
-    if (gar_load_i2c_config(context->i2c_config_path, i2c, error,
+    if (evv_load_i2c_config(context->i2c_config_path, i2c, error,
                             sizeof(error)) != 0) {
         (void)fprintf(stderr, "error: %s\n", error);
         return -1;
@@ -195,17 +195,17 @@ static int load_i2c(const struct cli_context *context,
 }
 
 static int load_all(const struct cli_context *context,
-                    struct gar_i2c_config *i2c,
-                    struct gar_servo_config *servos)
+                    struct evv_i2c_config *i2c,
+                    struct evv_servo_config *servos)
 {
     char error[512];
 
     if (require_paths(context, true) != 0) {
         return -1;
     }
-    if (gar_load_i2c_config(context->i2c_config_path, i2c, error,
+    if (evv_load_i2c_config(context->i2c_config_path, i2c, error,
                             sizeof(error)) != 0 ||
-        gar_load_servo_config(context->servo_config_path, servos, error,
+        evv_load_servo_config(context->servo_config_path, servos, error,
                               sizeof(error)) != 0) {
         (void)fprintf(stderr, "error: %s\n", error);
         return -1;
@@ -213,7 +213,7 @@ static int load_all(const struct cli_context *context,
     return 0;
 }
 
-static int open_controller(const struct gar_i2c_config *i2c,
+static int open_controller(const struct evv_i2c_config *i2c,
                            struct pca9685_linux *linux_io,
                            struct pca9685 *controller)
 {
@@ -229,7 +229,7 @@ static int open_controller(const struct gar_i2c_config *i2c,
     return 0;
 }
 
-static int prepare_motion_controller(const struct gar_i2c_config *i2c,
+static int prepare_motion_controller(const struct evv_i2c_config *i2c,
                                      struct pca9685_linux *linux_io,
                                      struct pca9685 *controller)
 {
@@ -293,9 +293,9 @@ static bool runtime_stop_requested(void *context)
     return stop_request_pending();
 }
 
-static struct gar_motion_runtime motion_runtime(void)
+static struct evv_motion_runtime motion_runtime(void)
 {
-    struct gar_motion_runtime runtime;
+    struct evv_motion_runtime runtime;
 
     runtime.context = NULL;
     runtime.sleep_ms = runtime_sleep_ms;
@@ -305,8 +305,8 @@ static struct gar_motion_runtime motion_runtime(void)
 
 static int command_validate(const struct cli_context *context)
 {
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
     size_t index;
     size_t calibrated = 0U;
 
@@ -326,7 +326,7 @@ static int command_validate(const struct cli_context *context)
 
 static int command_probe(const struct cli_context *context)
 {
-    struct gar_i2c_config i2c;
+    struct evv_i2c_config i2c;
     struct pca9685_linux linux_io;
     struct pca9685 controller;
     struct pca9685_probe probe;
@@ -350,8 +350,8 @@ static int command_probe(const struct cli_context *context)
     return result;
 }
 
-static const struct gar_servo_calibration *
-find_channel(const struct gar_servo_config *servos, uint8_t channel)
+static const struct evv_servo_calibration *
+find_channel(const struct evv_servo_config *servos, uint8_t channel)
 {
     size_t index;
 
@@ -363,10 +363,10 @@ find_channel(const struct gar_servo_config *servos, uint8_t channel)
     return NULL;
 }
 
-static const struct gar_servo_calibration *
-find_unique_role(const struct gar_servo_config *servos, const char *role)
+static const struct evv_servo_calibration *
+find_unique_role(const struct evv_servo_config *servos, const char *role)
 {
-    const struct gar_servo_calibration *match = NULL;
+    const struct evv_servo_calibration *match = NULL;
     size_t matches = 0U;
     size_t index;
 
@@ -382,9 +382,9 @@ find_unique_role(const struct gar_servo_config *servos, const char *role)
 static int command_off(const struct cli_context *context, int argc,
                        char **argv)
 {
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
-    const struct gar_servo_calibration *servo = NULL;
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
+    const struct evv_servo_calibration *servo = NULL;
     struct pca9685_linux linux_io;
     struct pca9685 controller;
     const char *target = argc == 0 ? "all" : argv[0];
@@ -405,7 +405,7 @@ static int command_off(const struct cli_context *context, int argc,
         if (load_all(context, &i2c, &servos) != 0) {
             return 1;
         }
-        servo = gar_find_servo(&servos, target);
+        servo = evv_find_servo(&servos, target);
         if (servo == NULL) {
             (void)fprintf(stderr, "error: unknown servo '%s'\n", target);
             return 1;
@@ -443,13 +443,13 @@ static int command_off(const struct cli_context *context, int argc,
         return 1;
     }
     pca9685_linux_bind(&linux_io, &controller);
-    for (attempt = 0U; attempt < GAR_EMERGENCY_OFF_REPEATS; ++attempt) {
+    for (attempt = 0U; attempt < EVV_EMERGENCY_OFF_REPEATS; ++attempt) {
         if (pca9685_all_off(&controller) != 0) {
             result = -1;
             break;
         }
-        if (attempt + 1U < GAR_EMERGENCY_OFF_REPEATS &&
-            runtime_sleep_ms(NULL, GAR_EMERGENCY_OFF_INTERVAL_MS) != 0) {
+        if (attempt + 1U < EVV_EMERGENCY_OFF_REPEATS &&
+            runtime_sleep_ms(NULL, EVV_EMERGENCY_OFF_INTERVAL_MS) != 0) {
             result = -1;
             break;
         }
@@ -466,7 +466,7 @@ static int command_off(const struct cli_context *context, int argc,
             "error: outputs were disabled repeatedly, but the active motion cancellation marker could not be created\n");
     }
 
-    for (attempt = 0U; attempt < GAR_EMERGENCY_LOCK_ATTEMPTS; ++attempt) {
+    for (attempt = 0U; attempt < EVV_EMERGENCY_LOCK_ATTEMPTS; ++attempt) {
         linux_io.fd = -1;
         if (pca9685_linux_open(&linux_io, i2c.device, i2c.address, open_error,
                                sizeof(open_error)) == 0) {
@@ -478,8 +478,8 @@ static int command_off(const struct cli_context *context, int argc,
                           open_error);
             return 1;
         }
-        if (attempt + 1U < GAR_EMERGENCY_LOCK_ATTEMPTS &&
-            runtime_sleep_ms(NULL, GAR_EMERGENCY_OFF_INTERVAL_MS) != 0) {
+        if (attempt + 1U < EVV_EMERGENCY_LOCK_ATTEMPTS &&
+            runtime_sleep_ms(NULL, EVV_EMERGENCY_OFF_INTERVAL_MS) != 0) {
             (void)fprintf(stderr,
                           "error: emergency stop interrupted; stop remains latched\n");
             return 1;
@@ -509,11 +509,11 @@ static int command_off(const struct cli_context *context, int argc,
 static int command_calibrate(const struct cli_context *context, int argc,
                              char **argv)
 {
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
     struct pca9685_linux linux_io;
     struct pca9685 controller;
-    struct gar_motion_runtime runtime;
+    struct evv_motion_runtime runtime;
     uint32_t channel = UINT32_MAX;
     uint32_t pulse_us = 0U;
     uint32_t confirm_pulse_us = 0U;
@@ -534,29 +534,29 @@ static int command_calibrate(const struct cli_context *context, int argc,
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--pulse-us") == 0) {
-            if (parse_u32(argv[++index], GAR_SERVO_MIN_PULSE_US,
-                          GAR_SERVO_MAX_PULSE_US, &pulse_us) != 0) {
+            if (parse_u32(argv[++index], EVV_SERVO_MIN_PULSE_US,
+                          EVV_SERVO_MAX_PULSE_US, &pulse_us) != 0) {
                 (void)fprintf(stderr,
                               "error: --pulse-us must be %u..%u\n",
-                              GAR_SERVO_MIN_PULSE_US,
-                              GAR_SERVO_MAX_PULSE_US);
+                              EVV_SERVO_MIN_PULSE_US,
+                              EVV_SERVO_MAX_PULSE_US);
                 return 2;
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--confirm-pulse-us") == 0) {
-            if (parse_u32(argv[++index], GAR_SERVO_MIN_PULSE_US,
-                          GAR_SERVO_MAX_PULSE_US,
+            if (parse_u32(argv[++index], EVV_SERVO_MIN_PULSE_US,
+                          EVV_SERVO_MAX_PULSE_US,
                           &confirm_pulse_us) != 0) {
                 (void)fprintf(stderr,
                               "error: --confirm-pulse-us must be %u..%u\n",
-                              GAR_SERVO_MIN_PULSE_US,
-                              GAR_SERVO_MAX_PULSE_US);
+                              EVV_SERVO_MIN_PULSE_US,
+                              EVV_SERVO_MAX_PULSE_US);
                 return 2;
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--hold-ms") == 0) {
             if (parse_u32(argv[++index], 1U,
-                          GAR_MAX_CALIBRATION_HOLD_MS, &hold_ms) != 0) {
+                          EVV_MAX_CALIBRATION_HOLD_MS, &hold_ms) != 0) {
                 (void)fprintf(stderr, "error: invalid --hold-ms\n");
                 return 2;
             }
@@ -592,7 +592,7 @@ static int command_calibrate(const struct cli_context *context, int argc,
         return 1;
     }
     runtime = motion_runtime();
-    result = gar_motion_calibrate(&controller, (uint8_t)channel, pulse_us,
+    result = evv_motion_calibrate(&controller, (uint8_t)channel, pulse_us,
                                   hold_ms, &runtime, error, sizeof(error));
     if (result != 0) {
         (void)fprintf(stderr, "error: %s\n", error);
@@ -608,12 +608,12 @@ static int command_calibrate(const struct cli_context *context, int argc,
 static int command_neutral(const struct cli_context *context, int argc,
                            char **argv)
 {
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
     struct pca9685_linux linux_io;
     struct pca9685 controller;
-    struct gar_motion_runtime runtime;
-    const struct gar_servo_calibration *selected_servo = NULL;
+    struct evv_motion_runtime runtime;
+    const struct evv_servo_calibration *selected_servo = NULL;
     const char *target = NULL;
     bool target_set = false;
     bool acknowledged_all = false;
@@ -627,7 +627,7 @@ static int command_neutral(const struct cli_context *context, int argc,
             acknowledged_all = true;
         } else if (strcmp(argv[index], "--hold-ms") == 0 &&
                    index + 1 < argc) {
-            if (parse_u32(argv[++index], 1U, GAR_MAX_NEUTRAL_HOLD_MS,
+            if (parse_u32(argv[++index], 1U, EVV_MAX_NEUTRAL_HOLD_MS,
                           &hold_ms) != 0) {
                 (void)fprintf(stderr, "error: invalid --hold-ms\n");
                 return 2;
@@ -672,7 +672,7 @@ static int command_neutral(const struct cli_context *context, int argc,
             }
         }
     } else {
-        selected_servo = gar_find_servo(&servos, target);
+        selected_servo = evv_find_servo(&servos, target);
         if (selected_servo == NULL) {
             (void)fprintf(stderr, "error: unknown servo '%s'\n", target);
             return 1;
@@ -690,10 +690,10 @@ static int command_neutral(const struct cli_context *context, int argc,
     }
     runtime = motion_runtime();
     if (strcmp(target, "all") == 0) {
-        result = gar_motion_neutral(&controller, servos.servos, servos.count,
+        result = evv_motion_neutral(&controller, servos.servos, servos.count,
                                     hold_ms, &runtime, error, sizeof(error));
     } else {
-        result = gar_motion_neutral(&controller, selected_servo, 1U, hold_ms,
+        result = evv_motion_neutral(&controller, selected_servo, 1U, hold_ms,
                                     &runtime, error, sizeof(error));
     }
     if (result != 0) {
@@ -708,12 +708,12 @@ static int command_neutral(const struct cli_context *context, int argc,
 static int command_move(const struct cli_context *context, int argc,
                         char **argv)
 {
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
     struct pca9685_linux linux_io;
     struct pca9685 controller;
-    struct gar_motion_runtime runtime;
-    const struct gar_servo_calibration *servo;
+    struct evv_motion_runtime runtime;
+    const struct evv_servo_calibration *servo;
     const char *name;
     int32_t from_position = INT32_MAX;
     int32_t position = INT32_MAX;
@@ -747,14 +747,14 @@ static int command_move(const struct cli_context *context, int argc,
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--duration-ms") == 0) {
-            if (parse_u32(argv[++index], 1U, GAR_MAX_MOVE_DURATION_MS,
+            if (parse_u32(argv[++index], 1U, EVV_MAX_MOVE_DURATION_MS,
                           &duration_ms) != 0) {
                 (void)fprintf(stderr, "error: invalid --duration-ms\n");
                 return 2;
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--hold-ms") == 0) {
-            if (parse_u32(argv[++index], 0U, GAR_MAX_MOVE_HOLD_MS,
+            if (parse_u32(argv[++index], 0U, EVV_MAX_MOVE_HOLD_MS,
                           &hold_ms) != 0) {
                 (void)fprintf(stderr, "error: invalid --hold-ms\n");
                 return 2;
@@ -776,7 +776,7 @@ static int command_move(const struct cli_context *context, int argc,
     if (load_all(context, &i2c, &servos) != 0) {
         return 1;
     }
-    servo = gar_find_servo(&servos, name);
+    servo = evv_find_servo(&servos, name);
     if (servo == NULL) {
         (void)fprintf(stderr, "error: unknown servo '%s'\n", name);
         return 1;
@@ -792,7 +792,7 @@ static int command_move(const struct cli_context *context, int argc,
         return 1;
     }
     runtime = motion_runtime();
-    result = gar_motion_move(&controller, servo, from_position, position,
+    result = evv_motion_move(&controller, servo, from_position, position,
                              duration_ms, hold_ms, &runtime, error,
                              sizeof(error));
     if (result != 0) {
@@ -808,16 +808,16 @@ static int command_move(const struct cli_context *context, int argc,
 static int command_air_walk(const struct cli_context *context, int argc,
                             char **argv)
 {
-    static const char *const roles[GAR_AIR_WALK_SERVO_COUNT] = {
+    static const char *const roles[EVV_AIR_WALK_SERVO_COUNT] = {
         "front-left", "front-right", "rear-left", "rear-right",
     };
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
-    struct gar_servo_calibration ordered[GAR_AIR_WALK_SERVO_COUNT];
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
+    struct evv_servo_calibration ordered[EVV_AIR_WALK_SERVO_COUNT];
     struct pca9685_linux linux_io;
     struct pca9685 controller;
-    struct gar_motion_runtime runtime;
-    int32_t positions[GAR_MAX_SEQUENCE_FRAMES * GAR_AIR_WALK_SERVO_COUNT];
+    struct evv_motion_runtime runtime;
+    int32_t positions[EVV_MAX_SEQUENCE_FRAMES * EVV_AIR_WALK_SERVO_COUNT];
     uint32_t amplitude = 0U;
     uint32_t cycles = 0U;
     uint32_t step_ms = 0U;
@@ -842,36 +842,36 @@ static int command_air_walk(const struct cli_context *context, int argc,
             body_lifted = true;
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--amplitude") == 0) {
-            if (parse_u32(argv[++index], 1U, GAR_AIR_WALK_MAX_AMPLITUDE,
+            if (parse_u32(argv[++index], 1U, EVV_AIR_WALK_MAX_AMPLITUDE,
                           &amplitude) != 0) {
                 (void)fprintf(stderr, "error: --amplitude must be 1..%u\n",
-                              GAR_AIR_WALK_MAX_AMPLITUDE);
+                              EVV_AIR_WALK_MAX_AMPLITUDE);
                 return 2;
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--cycles") == 0) {
-            if (parse_u32(argv[++index], 1U, GAR_AIR_WALK_MAX_CYCLES,
+            if (parse_u32(argv[++index], 1U, EVV_AIR_WALK_MAX_CYCLES,
                           &cycles) != 0) {
                 (void)fprintf(stderr, "error: --cycles must be 1..%u\n",
-                              GAR_AIR_WALK_MAX_CYCLES);
+                              EVV_AIR_WALK_MAX_CYCLES);
                 return 2;
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--step-ms") == 0) {
-            if (parse_u32(argv[++index], GAR_AIR_WALK_MIN_STEP_MS,
-                          GAR_AIR_WALK_MAX_STEP_MS, &step_ms) != 0) {
+            if (parse_u32(argv[++index], EVV_AIR_WALK_MIN_STEP_MS,
+                          EVV_AIR_WALK_MAX_STEP_MS, &step_ms) != 0) {
                 (void)fprintf(stderr,
                               "error: --step-ms must be %u..%u\n",
-                              GAR_AIR_WALK_MIN_STEP_MS,
-                              GAR_AIR_WALK_MAX_STEP_MS);
+                              EVV_AIR_WALK_MIN_STEP_MS,
+                              EVV_AIR_WALK_MAX_STEP_MS);
                 return 2;
             }
         } else if (index + 1 < argc &&
                    strcmp(argv[index], "--pause-ms") == 0) {
-            if (parse_u32(argv[++index], 0U, GAR_AIR_WALK_MAX_PAUSE_MS,
+            if (parse_u32(argv[++index], 0U, EVV_AIR_WALK_MAX_PAUSE_MS,
                           &pause_ms) != 0) {
                 (void)fprintf(stderr, "error: --pause-ms must be 0..%u\n",
-                              GAR_AIR_WALK_MAX_PAUSE_MS);
+                              EVV_AIR_WALK_MAX_PAUSE_MS);
                 return 2;
             }
         } else {
@@ -893,15 +893,15 @@ static int command_air_walk(const struct cli_context *context, int argc,
     if (load_all(context, &i2c, &servos) != 0) {
         return 1;
     }
-    if (servos.count != GAR_AIR_WALK_SERVO_COUNT) {
+    if (servos.count != EVV_AIR_WALK_SERVO_COUNT) {
         (void)fprintf(
             stderr,
             "error: air-walk requires exactly four configured servos; no motion was attempted\n");
         return 1;
     }
-    for (role_index = 0U; role_index < GAR_AIR_WALK_SERVO_COUNT;
+    for (role_index = 0U; role_index < EVV_AIR_WALK_SERVO_COUNT;
          ++role_index) {
-        const struct gar_servo_calibration *servo =
+        const struct evv_servo_calibration *servo =
             find_unique_role(&servos, roles[role_index]);
 
         if (servo == NULL || !servo->calibrated) {
@@ -918,8 +918,8 @@ static int command_air_walk(const struct cli_context *context, int argc,
     (void)memset(positions, 0, sizeof(positions));
     for (cycle = 0U; cycle < cycles; ++cycle) {
         size_t first = ((size_t)cycle * 2U + 1U) *
-                       GAR_AIR_WALK_SERVO_COUNT;
-        size_t second = first + GAR_AIR_WALK_SERVO_COUNT;
+                       EVV_AIR_WALK_SERVO_COUNT;
+        size_t second = first + EVV_AIR_WALK_SERVO_COUNT;
         int32_t value = (int32_t)amplitude;
 
         positions[first + 0U] = value;
@@ -932,17 +932,17 @@ static int command_air_walk(const struct cli_context *context, int argc,
         positions[second + 3U] = -value;
     }
     frame = frame_count - 1U;
-    for (role_index = 0U; role_index < GAR_AIR_WALK_SERVO_COUNT;
+    for (role_index = 0U; role_index < EVV_AIR_WALK_SERVO_COUNT;
          ++role_index) {
-        positions[frame * GAR_AIR_WALK_SERVO_COUNT + role_index] = 0;
+        positions[frame * EVV_AIR_WALK_SERVO_COUNT + role_index] = 0;
     }
 
     if (prepare_motion_controller(&i2c, &linux_io, &controller) != 0) {
         return 1;
     }
     runtime = motion_runtime();
-    result = gar_motion_sequence(
-        &controller, ordered, GAR_AIR_WALK_SERVO_COUNT, positions,
+    result = evv_motion_sequence(
+        &controller, ordered, EVV_AIR_WALK_SERVO_COUNT, positions,
         frame_count, step_ms, pause_ms, &runtime, error, sizeof(error));
     if (result != 0) {
         (void)fprintf(stderr, "error: %s\n", error);
@@ -961,12 +961,12 @@ static int command_air_walk(const struct cli_context *context, int argc,
 static int command_sequence(const struct cli_context *context, int argc,
                             char **argv)
 {
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
     struct pca9685_linux linux_io;
     struct pca9685 controller;
-    struct gar_motion_runtime runtime;
-    int32_t positions[GAR_MAX_SEQUENCE_FRAMES * GAR_MAX_SERVOS];
+    struct evv_motion_runtime runtime;
+    int32_t positions[EVV_MAX_SEQUENCE_FRAMES * EVV_MAX_SERVOS];
     const char *text = NULL;
     uint32_t step_ms = 0U, hold_ms = UINT32_MAX;
     bool ack_all = false, ack_position = false;
@@ -982,12 +982,12 @@ static int command_sequence(const struct cli_context *context, int argc,
         } else if (index + 1 < argc && strcmp(argv[index], "--positions") == 0 && text == NULL) {
             text = argv[++index];
         } else if (index + 1 < argc && strcmp(argv[index], "--step-ms") == 0) {
-            if (parse_u32(argv[++index], 1U, GAR_MAX_SEQUENCE_STEP_MS, &step_ms) != 0) {
+            if (parse_u32(argv[++index], 1U, EVV_MAX_SEQUENCE_STEP_MS, &step_ms) != 0) {
                 (void)fprintf(stderr, "error: invalid sequence step\n");
                 return 2;
             }
         } else if (index + 1 < argc && strcmp(argv[index], "--hold-ms") == 0) {
-            if (parse_u32(argv[++index], 0U, GAR_MAX_SEQUENCE_HOLD_MS, &hold_ms) != 0) {
+            if (parse_u32(argv[++index], 0U, EVV_MAX_SEQUENCE_HOLD_MS, &hold_ms) != 0) {
                 (void)fprintf(stderr, "error: invalid sequence hold\n");
                 return 2;
             }
@@ -1003,7 +1003,7 @@ static int command_sequence(const struct cli_context *context, int argc,
     while (*text != '\0') {
         char *end;
         long value;
-        if (count >= GAR_MAX_SEQUENCE_FRAMES * GAR_MAX_SERVOS ||
+        if (count >= EVV_MAX_SEQUENCE_FRAMES * EVV_MAX_SERVOS ||
             !((*text >= '0' && *text <= '9') || (*text == '-' && text[1] >= '0' && text[1] <= '9'))) {
             (void)fprintf(stderr, "error: invalid sequence positions\n");
             return 2;
@@ -1022,15 +1022,15 @@ static int command_sequence(const struct cli_context *context, int argc,
         return 1;
     }
     if (count % servos.count != 0U || count / servos.count < 2U ||
-        count / servos.count > GAR_MAX_SEQUENCE_FRAMES) {
-        (void)fprintf(stderr, "error: sequence needs 2..%u complete frames in calibration CSV order\n", GAR_MAX_SEQUENCE_FRAMES);
+        count / servos.count > EVV_MAX_SEQUENCE_FRAMES) {
+        (void)fprintf(stderr, "error: sequence needs 2..%u complete frames in calibration CSV order\n", EVV_MAX_SEQUENCE_FRAMES);
         return 2;
     }
     if (prepare_motion_controller(&i2c, &linux_io, &controller) != 0) {
         return 1;
     }
     runtime = motion_runtime();
-    result = gar_motion_sequence(&controller, servos.servos, servos.count,
+    result = evv_motion_sequence(&controller, servos.servos, servos.count,
                                  positions, count / servos.count, step_ms,
                                  hold_ms, &runtime, error, sizeof(error));
     if (result != 0) {
@@ -1048,8 +1048,8 @@ int main(int argc, char **argv)
     const char *command;
     int index = 1;
 
-    context.i2c_config_path = getenv("GAR_I2C_CONFIG");
-    context.servo_config_path = getenv("GAR_SERVO_CONFIG");
+    context.i2c_config_path = getenv("EVV_I2C_CONFIG");
+    context.servo_config_path = getenv("EVV_SERVO_CONFIG");
 
     while (index < argc && strncmp(argv[index], "--", 2U) == 0) {
         if (strcmp(argv[index], "--help") == 0) {

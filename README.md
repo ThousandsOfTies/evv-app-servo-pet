@@ -96,8 +96,8 @@ gar-servoctl \
   validate
 ```
 
-They can also be supplied as `GAR_I2C_CONFIG` and `GAR_SERVO_CONFIG`.
-`GAR_SERVO_STOP_FILE` overrides the stop-marker path for a sandbox or test;
+They can also be supplied as `EVV_I2C_CONFIG` and `EVV_SERVO_CONFIG`.
+`EVV_SERVO_STOP_FILE` overrides the stop-marker path for a sandbox or test;
 the root-run commissioning wrapper normally uses the `/run` default. A future
 non-root service must provide a protected writable runtime directory and point
 this variable into it before motion is enabled.

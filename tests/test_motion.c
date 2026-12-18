@@ -71,9 +71,9 @@ static bool fake_stop(void *context)
             fake->slept_ms >= fake->stop_after_ms);
 }
 
-static struct gar_motion_runtime runtime_for(struct fake_motion *fake)
+static struct evv_motion_runtime runtime_for(struct fake_motion *fake)
 {
-    struct gar_motion_runtime runtime;
+    struct evv_motion_runtime runtime;
 
     runtime.context = fake;
     runtime.sleep_ms = fake_sleep;
@@ -81,9 +81,9 @@ static struct gar_motion_runtime runtime_for(struct fake_motion *fake)
     return runtime;
 }
 
-static struct gar_servo_calibration servo(int direction)
+static struct evv_servo_calibration servo(int direction)
 {
-    struct gar_servo_calibration value;
+    struct evv_servo_calibration value;
 
     (void)memset(&value, 0, sizeof(value));
     (void)strcpy(value.name, "front-left");
@@ -99,23 +99,23 @@ static struct gar_servo_calibration servo(int direction)
 
 static int test_mapping(void)
 {
-    struct gar_servo_calibration normal = servo(1);
-    struct gar_servo_calibration reversed = servo(-1);
+    struct evv_servo_calibration normal = servo(1);
+    struct evv_servo_calibration reversed = servo(-1);
     uint32_t pulse;
 
-    if (check(gar_position_to_pulse(&normal, 1000, &pulse) == 0 &&
+    if (check(evv_position_to_pulse(&normal, 1000, &pulse) == 0 &&
                   pulse == 2000U,
               "normal +1000 maps to max") != 0 ||
-        check(gar_position_to_pulse(&normal, -1000, &pulse) == 0 &&
+        check(evv_position_to_pulse(&normal, -1000, &pulse) == 0 &&
                   pulse == 1000U,
               "normal -1000 maps to min") != 0 ||
-        check(gar_position_to_pulse(&reversed, 1000, &pulse) == 0 &&
+        check(evv_position_to_pulse(&reversed, 1000, &pulse) == 0 &&
                   pulse == 1000U,
               "reversed +1000 maps to min") != 0 ||
-        check(gar_position_to_pulse(&reversed, -1000, &pulse) == 0 &&
+        check(evv_position_to_pulse(&reversed, -1000, &pulse) == 0 &&
                   pulse == 2000U,
               "reversed -1000 maps to max") != 0 ||
-        check(gar_minimum_duration_ms(&normal, 1500U, 2000U) == 1000U,
+        check(evv_minimum_duration_ms(&normal, 1500U, 2000U) == 1000U,
               "rate limit duration") != 0) {
         return -1;
     }
@@ -125,8 +125,8 @@ static int test_mapping(void)
 static int test_move_and_off(void)
 {
     struct fake_motion fake;
-    struct gar_motion_runtime runtime;
-    struct gar_servo_calibration calibration = servo(1);
+    struct evv_motion_runtime runtime;
+    struct evv_servo_calibration calibration = servo(1);
     struct pca9685 controller;
     char error[256];
 
@@ -134,7 +134,7 @@ static int test_move_and_off(void)
     (void)memset(&controller, 0, sizeof(controller));
     active_fake = &fake;
     runtime = runtime_for(&fake);
-    if (check(gar_motion_move(&controller, &calibration, 0, 1000, 1000U,
+    if (check(evv_motion_move(&controller, &calibration, 0, 1000, 1000U,
                               40U, &runtime, error, sizeof(error)) == 0,
               "move should succeed") != 0 ||
         check(fake.initialize_count == 1U, "move initializes once") != 0 ||
@@ -152,8 +152,8 @@ static int test_move_and_off(void)
 static int test_guardrails(void)
 {
     struct fake_motion fake;
-    struct gar_motion_runtime runtime;
-    struct gar_servo_calibration calibration = servo(1);
+    struct evv_motion_runtime runtime;
+    struct evv_servo_calibration calibration = servo(1);
     struct pca9685 controller;
     char error[256];
 
@@ -161,7 +161,7 @@ static int test_guardrails(void)
     (void)memset(&controller, 0, sizeof(controller));
     active_fake = &fake;
     runtime = runtime_for(&fake);
-    if (check(gar_motion_move(&controller, &calibration, 0, 1000, 999U, 0U,
+    if (check(evv_motion_move(&controller, &calibration, 0, 1000, 999U, 0U,
                               &runtime, error, sizeof(error)) != 0,
               "too-fast move must fail") != 0 ||
         check(fake.initialize_count == 0U && fake.pulse_count == 0U,
@@ -170,7 +170,7 @@ static int test_guardrails(void)
     }
 
     calibration.calibrated = false;
-    if (check(gar_motion_neutral(&controller, &calibration, 1U, 100U,
+    if (check(evv_motion_neutral(&controller, &calibration, 1U, 100U,
                                  &runtime, error, sizeof(error)) != 0,
               "uncalibrated neutral must fail") != 0 ||
         check(fake.initialize_count == 0U,
@@ -183,8 +183,8 @@ static int test_guardrails(void)
 static int test_interrupt_and_stagger(void)
 {
     struct fake_motion fake;
-    struct gar_motion_runtime runtime;
-    struct gar_servo_calibration calibrations[2] = {servo(1), servo(-1)};
+    struct evv_motion_runtime runtime;
+    struct evv_servo_calibration calibrations[2] = {servo(1), servo(-1)};
     struct pca9685 controller;
     char error[256];
 
@@ -194,7 +194,7 @@ static int test_interrupt_and_stagger(void)
     (void)memset(&controller, 0, sizeof(controller));
     active_fake = &fake;
     runtime = runtime_for(&fake);
-    if (check(gar_motion_neutral(&controller, calibrations, 2U, 100U,
+    if (check(evv_motion_neutral(&controller, calibrations, 2U, 100U,
                                  &runtime, error, sizeof(error)) == 0,
               "two-servo neutral should succeed") != 0 ||
         check(fake.pulse_count == 2U, "both neutral pulses sent") != 0 ||
@@ -208,7 +208,7 @@ static int test_interrupt_and_stagger(void)
     active_fake = &fake;
     runtime = runtime_for(&fake);
     fake.stop_after_ms = 20U;
-    if (check(gar_motion_move(&controller, &calibrations[0], 0, 1000, 1000U,
+    if (check(evv_motion_move(&controller, &calibrations[0], 0, 1000, 1000U,
                               0U, &runtime, error, sizeof(error)) != 0,
               "interrupted move should fail") != 0 ||
         check(fake.off_count == 1U, "interrupt finishes FULL_OFF") != 0) {
@@ -220,8 +220,8 @@ static int test_interrupt_and_stagger(void)
 static int test_preexisting_stop_sends_no_i2c(void)
 {
     struct fake_motion fake;
-    struct gar_motion_runtime runtime;
-    struct gar_servo_calibration calibration = servo(1);
+    struct evv_motion_runtime runtime;
+    struct evv_servo_calibration calibration = servo(1);
     struct pca9685 controller;
     char error[256];
 
@@ -230,7 +230,7 @@ static int test_preexisting_stop_sends_no_i2c(void)
     fake.stop_immediately = true;
     active_fake = &fake;
     runtime = runtime_for(&fake);
-    if (check(gar_motion_move(&controller, &calibration, 0, 250, 250U, 0U,
+    if (check(evv_motion_move(&controller, &calibration, 0, 250, 250U, 0U,
                               &runtime, error, sizeof(error)) != 0,
               "preexisting stop should reject move") != 0 ||
         check(fake.initialize_count == 0U && fake.pulse_count == 0U,
@@ -243,7 +243,7 @@ static int test_preexisting_stop_sends_no_i2c(void)
 static int test_calibration_deadman(void)
 {
     struct fake_motion fake;
-    struct gar_motion_runtime runtime;
+    struct evv_motion_runtime runtime;
     struct pca9685 controller;
     char error[256];
 
@@ -251,19 +251,19 @@ static int test_calibration_deadman(void)
     (void)memset(&controller, 0, sizeof(controller));
     active_fake = &fake;
     runtime = runtime_for(&fake);
-    if (check(gar_motion_calibrate(&controller, 1U, 1500U, 100U, &runtime,
+    if (check(evv_motion_calibrate(&controller, 1U, 1500U, 100U, &runtime,
                                    error, sizeof(error)) == 0,
               "calibration pulse should succeed") != 0 ||
         check(fake.pulse_count == 1U && fake.pulses[0] == 1500U,
               "calibration pulse value") != 0 ||
         check(fake.slept_ms == 100U && fake.off_count == 1U,
               "calibration deadman turns output off") != 0 ||
-        check(gar_motion_calibrate(&controller, 1U, 1500U,
-                                   GAR_MAX_CALIBRATION_HOLD_MS + 1U, &runtime,
+        check(evv_motion_calibrate(&controller, 1U, 1500U,
+                                   EVV_MAX_CALIBRATION_HOLD_MS + 1U, &runtime,
                                    error, sizeof(error)) != 0,
               "calibration hold maximum is enforced") != 0 ||
-        check(gar_motion_calibrate(&controller, 1U,
-                                   GAR_SERVO_MAX_PULSE_US + 1U, 100U,
+        check(evv_motion_calibrate(&controller, 1U,
+                                   EVV_SERVO_MAX_PULSE_US + 1U, 100U,
                                    &runtime, error, sizeof(error)) != 0,
               "calibration pulse envelope is enforced") != 0) {
         return -1;
@@ -274,8 +274,8 @@ static int test_calibration_deadman(void)
 static int test_motion_sequence(void)
 {
     struct fake_motion fake;
-    struct gar_motion_runtime runtime;
-    struct gar_servo_calibration calibrations[2] = {servo(1), servo(-1)};
+    struct evv_motion_runtime runtime;
+    struct evv_servo_calibration calibrations[2] = {servo(1), servo(-1)};
     struct pca9685 controller;
     const int32_t positions[] = {
         0, 0,
@@ -294,7 +294,7 @@ static int test_motion_sequence(void)
     (void)memset(&controller, 0, sizeof(controller));
     active_fake = &fake;
     runtime = runtime_for(&fake);
-    if (check(gar_motion_sequence(&controller, calibrations, 2U, positions,
+    if (check(evv_motion_sequence(&controller, calibrations, 2U, positions,
                                   3U, 500U, 20U, &runtime, error,
                                   sizeof(error)) == 0,
               "three-frame sequence should succeed") != 0 ||
@@ -319,7 +319,7 @@ static int test_motion_sequence(void)
     (void)memset(&fake, 0, sizeof(fake));
     active_fake = &fake;
     runtime = runtime_for(&fake);
-    if (check(gar_motion_sequence(&controller, calibrations, 2U, too_fast,
+    if (check(evv_motion_sequence(&controller, calibrations, 2U, too_fast,
                                   2U, 999U, 0U, &runtime, error,
                                   sizeof(error)) != 0,
               "sequence rate limit must reject a fast transition") != 0 ||
@@ -331,7 +331,7 @@ static int test_motion_sequence(void)
     active_fake = &fake;
     runtime = runtime_for(&fake);
     fake.stop_after_ms = 80U;
-    if (check(gar_motion_sequence(&controller, calibrations, 2U, positions,
+    if (check(evv_motion_sequence(&controller, calibrations, 2U, positions,
                                   3U, 500U, 20U, &runtime, error,
                                   sizeof(error)) != 0,
               "stop interrupts an active multi-servo sequence") != 0 ||
@@ -344,7 +344,7 @@ static int test_motion_sequence(void)
     active_fake = &fake;
     runtime = runtime_for(&fake);
     calibrations[1].calibrated = false;
-    if (check(gar_motion_sequence(&controller, calibrations, 2U, positions,
+    if (check(evv_motion_sequence(&controller, calibrations, 2U, positions,
                                   3U, 500U, 20U, &runtime, error,
                                   sizeof(error)) != 0,
               "uncalibrated leg rejects the entire sequence") != 0 ||

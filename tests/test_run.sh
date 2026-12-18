@@ -17,14 +17,14 @@ fake="$test_root/gar-servoctl"
 calls="$test_root/calls"
 cat >"$fake" <<'EOF'
 #!/bin/sh
-printf '%s\n' "$*" >>"$GAR_TEST_CALLS"
-if [ "${GAR_TEST_VALIDATE_FAILURE:-0}" = 1 ] && [ "${1:-}" = validate ]; then
+printf '%s\n' "$*" >>"$EVV_TEST_CALLS"
+if [ "${EVV_TEST_VALIDATE_FAILURE:-0}" = 1 ] && [ "${1:-}" = validate ]; then
     exit 7
 fi
 EOF
 chmod 0755 "$fake"
 
-GAR_SERVOCTL_BIN="$fake" GAR_TEST_CALLS="$calls" "$run" &
+EVV_SERVOCTL_BIN="$fake" EVV_TEST_CALLS="$calls" "$run" &
 service_pid=$!
 attempt=0
 while [ ! -s "$calls" ] && [ "$attempt" -lt 20 ]; do
@@ -36,11 +36,11 @@ kill -TERM "$service_pid"
 wait "$service_pid"
 service_pid=""
 
-GAR_SERVOCTL_BIN="$fake" GAR_TEST_CALLS="$calls" "$run" probe
+EVV_SERVOCTL_BIN="$fake" EVV_TEST_CALLS="$calls" "$run" probe
 [ "$(sed -n '2p' "$calls")" = probe ]
 
 set +e
-GAR_SERVOCTL_BIN="$fake" GAR_TEST_CALLS="$calls" GAR_TEST_VALIDATE_FAILURE=1 \
+EVV_SERVOCTL_BIN="$fake" EVV_TEST_CALLS="$calls" EVV_TEST_VALIDATE_FAILURE=1 \
     "$run"
 status=$?
 set -e

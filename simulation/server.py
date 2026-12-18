@@ -8,7 +8,7 @@ import signal
 import sys
 
 APP_SIMULATION = Path(__file__).resolve().parent
-ROOT = Path(os.environ.get('GAR_PRODUCT_ROOT', APP_SIMULATION.parents[2])).resolve()
+ROOT = Path(os.environ.get('EVV_PRODUCT_ROOT', APP_SIMULATION.parents[2])).resolve()
 with (ROOT / 'product.json').open(encoding='utf-8') as stream:
     product = json.load(stream)
 RUNTIME = ROOT / product['components']['tools'] / 'targets/linux-device/runtime'
@@ -23,8 +23,8 @@ if len(_i2c) != 1:
     raise ValueError('Expected one common I2C runtime row')
 I2C_DEVICE = _i2c[0]['dev']
 os.environ.update(GAR_HARDWARE_DIR=str(I2C_CONFIG.parent),
-                  GAR_I2C_CONFIG=str(I2C_CONFIG),
-                  GAR_SERVO_CONFIG=str(SERVO_CONFIG))
+                  EVV_I2C_CONFIG=str(I2C_CONFIG),
+                  EVV_SERVO_CONFIG=str(SERVO_CONFIG))
 import bridge
 from aiohttp import web
 
@@ -40,7 +40,7 @@ async def cli(*args):
     global process
     require_virtual_device()
     process = await asyncio.create_subprocess_exec(
-        os.environ.get('GAR_SERVOCTL', str(APP_SIMULATION.parent / 'build/host/gar-servoctl')), *args,
+        os.environ.get('EVV_SERVOCTL', str(APP_SIMULATION.parent / 'build/host/gar-servoctl')), *args,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     try:
         output, _ = await asyncio.wait_for(process.communicate(), 15)
@@ -102,7 +102,7 @@ async def command(request):
     return web.json_response({'ok': True})
 
 async def get_status(request):
-    return web.json_response(dict(status, backend='VirtualBox / C / CUSE I2C', buildId=os.environ.get('GAR_BUILD_ID'),pid=os.getpid()))
+    return web.json_response(dict(status, backend='VirtualBox / C / CUSE I2C', buildId=os.environ.get('EVV_BUILD_ID'),pid=os.getpid()))
 
 async def panel(request):
     if request.match_info['path_info'] in ('', 'index.html'):

@@ -1,5 +1,5 @@
-#ifndef GAR_SERVO_PET_PCA9685_H
-#define GAR_SERVO_PET_PCA9685_H
+#ifndef EVV_SERVO_PET_PCA9685_H
+#define EVV_SERVO_PET_PCA9685_H
 
 #include <stddef.h>
 #include <stdint.h>

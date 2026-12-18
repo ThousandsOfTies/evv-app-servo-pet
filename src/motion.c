@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#define GAR_SERVO_PWM_HZ 50U
-#define GAR_MOTION_STEP_MS 20U
+#define EVV_SERVO_PWM_HZ 50U
+#define EVV_MOTION_STEP_MS 20U
 
 static void set_error(char *error, size_t error_size, const char *format, ...)
 {
@@ -20,13 +20,13 @@ static void set_error(char *error, size_t error_size, const char *format, ...)
     va_end(arguments);
 }
 
-static int stop_requested(const struct gar_motion_runtime *runtime)
+static int stop_requested(const struct evv_motion_runtime *runtime)
 {
     return runtime != NULL && runtime->stop_requested != NULL &&
            runtime->stop_requested(runtime->context);
 }
 
-static int sleep_interruptible(const struct gar_motion_runtime *runtime,
+static int sleep_interruptible(const struct evv_motion_runtime *runtime,
                                uint32_t milliseconds)
 {
     uint32_t remaining = milliseconds;
@@ -36,7 +36,7 @@ static int sleep_interruptible(const struct gar_motion_runtime *runtime,
         return -1;
     }
     while (remaining > 0U) {
-        uint32_t slice = remaining > GAR_MOTION_STEP_MS ? GAR_MOTION_STEP_MS
+        uint32_t slice = remaining > EVV_MOTION_STEP_MS ? EVV_MOTION_STEP_MS
                                                         : remaining;
 
         if (stop_requested(runtime)) {
@@ -89,7 +89,7 @@ static int finish_off(struct pca9685 *device, int operation_result,
     return 0;
 }
 
-int gar_position_to_pulse(const struct gar_servo_calibration *servo,
+int evv_position_to_pulse(const struct evv_servo_calibration *servo,
                           int32_t position, uint32_t *pulse_us)
 {
     int32_t physical_position;
@@ -122,7 +122,7 @@ int gar_position_to_pulse(const struct gar_servo_calibration *servo,
     return 0;
 }
 
-uint32_t gar_minimum_duration_ms(const struct gar_servo_calibration *servo,
+uint32_t evv_minimum_duration_ms(const struct evv_servo_calibration *servo,
                                  uint32_t from_us, uint32_t to_us)
 {
     uint64_t distance;
@@ -141,7 +141,7 @@ uint32_t gar_minimum_duration_ms(const struct gar_servo_calibration *servo,
 
 static int begin_motion(struct pca9685 *device, char *error, size_t error_size)
 {
-    if (pca9685_initialize(device, GAR_SERVO_PWM_HZ) != 0) {
+    if (pca9685_initialize(device, EVV_SERVO_PWM_HZ) != 0) {
         set_error(error, error_size,
                   "PCA9685 initialization failed; outputs remain disabled: %s",
                   strerror(errno));
@@ -151,17 +151,17 @@ static int begin_motion(struct pca9685 *device, char *error, size_t error_size)
     return 0;
 }
 
-int gar_motion_calibrate(struct pca9685 *device, uint8_t channel,
+int evv_motion_calibrate(struct pca9685 *device, uint8_t channel,
                          uint32_t pulse_us, uint32_t hold_ms,
-                         const struct gar_motion_runtime *runtime,
+                         const struct evv_motion_runtime *runtime,
                          char *error, size_t error_size)
 {
     int result = 0;
 
     if (device == NULL || runtime == NULL || channel >= PCA9685_CHANNEL_COUNT ||
-        pulse_us < GAR_SERVO_MIN_PULSE_US ||
-        pulse_us > GAR_SERVO_MAX_PULSE_US || hold_ms == 0U ||
-        hold_ms > GAR_MAX_CALIBRATION_HOLD_MS) {
+        pulse_us < EVV_SERVO_MIN_PULSE_US ||
+        pulse_us > EVV_SERVO_MAX_PULSE_US || hold_ms == 0U ||
+        hold_ms > EVV_MAX_CALIBRATION_HOLD_MS) {
         errno = EINVAL;
         set_error(error, error_size, "invalid calibration motion arguments");
         return -1;
@@ -185,10 +185,10 @@ int gar_motion_calibrate(struct pca9685 *device, uint8_t channel,
     return finish_off(device, result, "calibration motion", error, error_size);
 }
 
-int gar_motion_neutral(struct pca9685 *device,
-                       const struct gar_servo_calibration *servos,
+int evv_motion_neutral(struct pca9685 *device,
+                       const struct evv_servo_calibration *servos,
                        size_t servo_count, uint32_t hold_ms,
-                       const struct gar_motion_runtime *runtime,
+                       const struct evv_motion_runtime *runtime,
                        char *error, size_t error_size)
 {
     size_t index;
@@ -196,7 +196,7 @@ int gar_motion_neutral(struct pca9685 *device,
 
     if (device == NULL || servos == NULL || servo_count == 0U ||
         runtime == NULL || hold_ms == 0U ||
-        hold_ms > GAR_MAX_NEUTRAL_HOLD_MS) {
+        hold_ms > EVV_MAX_NEUTRAL_HOLD_MS) {
         errno = EINVAL;
         set_error(error, error_size, "invalid neutral motion arguments");
         return -1;
@@ -232,7 +232,7 @@ int gar_motion_neutral(struct pca9685 *device,
         }
         /* Stagger starts to reduce simultaneous servo inrush current. */
         if (index + 1U < servo_count &&
-            sleep_interruptible(runtime, GAR_MOTION_STEP_MS) != 0) {
+            sleep_interruptible(runtime, EVV_MOTION_STEP_MS) != 0) {
             result = -1;
             break;
         }
@@ -255,11 +255,11 @@ static uint32_t interpolate_pulse(uint32_t from_us, uint32_t to_us,
                       (numerator + adjustment) / duration_ms);
 }
 
-int gar_motion_move(struct pca9685 *device,
-                    const struct gar_servo_calibration *servo,
+int evv_motion_move(struct pca9685 *device,
+                    const struct evv_servo_calibration *servo,
                     int32_t from_position, int32_t position,
                     uint32_t duration_ms, uint32_t hold_ms,
-                    const struct gar_motion_runtime *runtime,
+                    const struct evv_motion_runtime *runtime,
                     char *error, size_t error_size)
 {
     uint32_t from_us;
@@ -269,8 +269,8 @@ int gar_motion_move(struct pca9685 *device,
     int result = 0;
 
     if (device == NULL || servo == NULL || runtime == NULL ||
-        duration_ms == 0U || duration_ms > GAR_MAX_MOVE_DURATION_MS ||
-        hold_ms > GAR_MAX_MOVE_HOLD_MS) {
+        duration_ms == 0U || duration_ms > EVV_MAX_MOVE_DURATION_MS ||
+        hold_ms > EVV_MAX_MOVE_HOLD_MS) {
         errno = EINVAL;
         set_error(error, error_size, "invalid move arguments");
         return -1;
@@ -282,13 +282,13 @@ int gar_motion_move(struct pca9685 *device,
                   servo->name);
         return -1;
     }
-    if (gar_position_to_pulse(servo, from_position, &from_us) != 0 ||
-        gar_position_to_pulse(servo, position, &target_us) != 0) {
+    if (evv_position_to_pulse(servo, from_position, &from_us) != 0 ||
+        evv_position_to_pulse(servo, position, &target_us) != 0) {
         set_error(error, error_size,
                   "start and target positions must be integers from -1000 to 1000");
         return -1;
     }
-    minimum_duration = gar_minimum_duration_ms(servo, from_us, target_us);
+    minimum_duration = evv_minimum_duration_ms(servo, from_us, target_us);
     if (duration_ms < minimum_duration) {
         errno = ERANGE;
         set_error(error, error_size,
@@ -315,8 +315,8 @@ int gar_motion_move(struct pca9685 *device,
         uint32_t step_ms = duration_ms - elapsed_ms;
         uint32_t pulse_us;
 
-        if (step_ms > GAR_MOTION_STEP_MS) {
-            step_ms = GAR_MOTION_STEP_MS;
+        if (step_ms > EVV_MOTION_STEP_MS) {
+            step_ms = EVV_MOTION_STEP_MS;
         }
         if (sleep_interruptible(runtime, step_ms) != 0) {
             result = -1;
@@ -335,36 +335,36 @@ int gar_motion_move(struct pca9685 *device,
     return finish_off(device, result, "servo move", error, error_size);
 }
 
-int gar_motion_sequence(struct pca9685 *device,
-                        const struct gar_servo_calibration *servos,
+int evv_motion_sequence(struct pca9685 *device,
+                        const struct evv_servo_calibration *servos,
                         size_t servo_count, const int32_t *positions,
                         size_t frame_count, uint32_t step_ms,
                         uint32_t hold_ms,
-                        const struct gar_motion_runtime *runtime,
+                        const struct evv_motion_runtime *runtime,
                         char *error, size_t error_size)
 {
-    uint32_t pulses[GAR_MAX_SEQUENCE_FRAMES][GAR_MAX_SERVOS];
+    uint32_t pulses[EVV_MAX_SEQUENCE_FRAMES][EVV_MAX_SERVOS];
     uint64_t total_ms;
     size_t frame;
     size_t servo_index;
     int result = 0;
 
     if (device == NULL || servos == NULL || positions == NULL ||
-        runtime == NULL || servo_count == 0U || servo_count > GAR_MAX_SERVOS ||
-        frame_count < 2U || frame_count > GAR_MAX_SEQUENCE_FRAMES ||
-        step_ms == 0U || step_ms > GAR_MAX_SEQUENCE_STEP_MS ||
-        hold_ms > GAR_MAX_SEQUENCE_HOLD_MS) {
+        runtime == NULL || servo_count == 0U || servo_count > EVV_MAX_SERVOS ||
+        frame_count < 2U || frame_count > EVV_MAX_SEQUENCE_FRAMES ||
+        step_ms == 0U || step_ms > EVV_MAX_SEQUENCE_STEP_MS ||
+        hold_ms > EVV_MAX_SEQUENCE_HOLD_MS) {
         errno = EINVAL;
         set_error(error, error_size, "invalid motion sequence arguments");
         return -1;
     }
     total_ms = (uint64_t)(frame_count - 1U) *
                ((uint64_t)step_ms + hold_ms);
-    if (total_ms > GAR_MAX_SEQUENCE_TOTAL_MS) {
+    if (total_ms > EVV_MAX_SEQUENCE_TOTAL_MS) {
         errno = ERANGE;
         set_error(error, error_size,
                   "motion sequence exceeds %u ms total limit",
-                  GAR_MAX_SEQUENCE_TOTAL_MS);
+                  EVV_MAX_SEQUENCE_TOTAL_MS);
         return -1;
     }
 
@@ -381,7 +381,7 @@ int gar_motion_sequence(struct pca9685 *device,
         for (servo_index = 0U; servo_index < servo_count; ++servo_index) {
             size_t position_index = frame * servo_count + servo_index;
 
-            if (gar_position_to_pulse(&servos[servo_index],
+            if (evv_position_to_pulse(&servos[servo_index],
                                       positions[position_index],
                                       &pulses[frame][servo_index]) != 0) {
                 set_error(error, error_size,
@@ -389,7 +389,7 @@ int gar_motion_sequence(struct pca9685 *device,
                 return -1;
             }
             if (frame > 0U &&
-                step_ms < gar_minimum_duration_ms(
+                step_ms < evv_minimum_duration_ms(
                               &servos[servo_index],
                               pulses[frame - 1U][servo_index],
                               pulses[frame][servo_index])) {
@@ -423,7 +423,7 @@ int gar_motion_sequence(struct pca9685 *device,
             break;
         }
         if (servo_index + 1U < servo_count &&
-            sleep_interruptible(runtime, GAR_MOTION_STEP_MS) != 0) {
+            sleep_interruptible(runtime, EVV_MOTION_STEP_MS) != 0) {
             result = -1;
             break;
         }
@@ -435,8 +435,8 @@ int gar_motion_sequence(struct pca9685 *device,
         while (result == 0 && elapsed_ms < step_ms) {
             uint32_t slice_ms = step_ms - elapsed_ms;
 
-            if (slice_ms > GAR_MOTION_STEP_MS) {
-                slice_ms = GAR_MOTION_STEP_MS;
+            if (slice_ms > EVV_MOTION_STEP_MS) {
+                slice_ms = EVV_MOTION_STEP_MS;
             }
             if (sleep_interruptible(runtime, slice_ms) != 0) {
                 result = -1;

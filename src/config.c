@@ -253,7 +253,7 @@ static int read_header(FILE *file, const char *path, struct csv_row *header,
     return -1;
 }
 
-int gar_load_i2c_config(const char *path, struct gar_i2c_config *config,
+int evv_load_i2c_config(const char *path, struct evv_i2c_config *config,
                         char *error, size_t error_size)
 {
     FILE *file = NULL;
@@ -357,7 +357,7 @@ done:
     return result;
 }
 
-static int duplicate_servo(const struct gar_servo_config *config,
+static int duplicate_servo(const struct evv_servo_config *config,
                            const char *name, uint8_t channel)
 {
     size_t index;
@@ -371,7 +371,7 @@ static int duplicate_servo(const struct gar_servo_config *config,
     return 0;
 }
 
-int gar_load_servo_config(const char *path, struct gar_servo_config *config,
+int evv_load_servo_config(const char *path, struct evv_servo_config *config,
                           char *error, size_t error_size)
 {
     static const char *const required[] = {
@@ -413,7 +413,7 @@ int gar_load_servo_config(const char *path, struct gar_servo_config *config,
     }
 
     while (getline(&line, &capacity, file) >= 0) {
-        struct gar_servo_calibration *servo;
+        struct evv_servo_calibration *servo;
         uint32_t channel;
         uint32_t calibrated;
         uint32_t direction_value = 0U;
@@ -435,10 +435,10 @@ int gar_load_servo_config(const char *path, struct gar_servo_config *config,
                       line_number, header.count, row.count);
             goto done;
         }
-        if (config->count == GAR_MAX_SERVOS) {
+        if (config->count == EVV_MAX_SERVOS) {
             set_error(error, error_size,
                       "%s:%zu: more than %u servo rows are not supported",
-                      path, line_number, GAR_MAX_SERVOS);
+                      path, line_number, EVV_MAX_SERVOS);
             goto done;
         }
         if (parse_u32(row.value[column[1]], 0U, 15U, &channel) != 0) {
@@ -491,23 +491,23 @@ int gar_load_servo_config(const char *path, struct gar_servo_config *config,
                           line_number);
                 goto done;
             }
-            if (parse_u32(row.value[column[4]], GAR_SERVO_MIN_PULSE_US,
-                          GAR_SERVO_MAX_PULSE_US,
+            if (parse_u32(row.value[column[4]], EVV_SERVO_MIN_PULSE_US,
+                          EVV_SERVO_MAX_PULSE_US,
                           &servo->min_us) != 0 ||
-                parse_u32(row.value[column[5]], GAR_SERVO_MIN_PULSE_US,
-                          GAR_SERVO_MAX_PULSE_US,
+                parse_u32(row.value[column[5]], EVV_SERVO_MIN_PULSE_US,
+                          EVV_SERVO_MAX_PULSE_US,
                           &servo->neutral_us) != 0 ||
-                parse_u32(row.value[column[6]], GAR_SERVO_MIN_PULSE_US,
-                          GAR_SERVO_MAX_PULSE_US,
+                parse_u32(row.value[column[6]], EVV_SERVO_MIN_PULSE_US,
+                          EVV_SERVO_MAX_PULSE_US,
                           &servo->max_us) != 0 ||
                 parse_u32(row.value[column[7]], 1U,
-                          GAR_SERVO_MAX_RATE_US_PER_S,
+                          EVV_SERVO_MAX_RATE_US_PER_S,
                           &servo->max_rate_us_per_s) != 0) {
                 set_error(error, error_size,
                           "%s:%zu: calibrated pulses must be %u..%u us and max_rate_us_per_s must be 1..%u",
-                          path, line_number, GAR_SERVO_MIN_PULSE_US,
-                          GAR_SERVO_MAX_PULSE_US,
-                          GAR_SERVO_MAX_RATE_US_PER_S);
+                          path, line_number, EVV_SERVO_MIN_PULSE_US,
+                          EVV_SERVO_MAX_PULSE_US,
+                          EVV_SERVO_MAX_RATE_US_PER_S);
                 goto done;
             }
             if (!(servo->min_us < servo->neutral_us &&
@@ -537,8 +537,8 @@ done:
     return result;
 }
 
-const struct gar_servo_calibration *
-gar_find_servo(const struct gar_servo_config *config, const char *name)
+const struct evv_servo_calibration *
+evv_find_servo(const struct evv_servo_config *config, const char *name)
 {
     size_t index;
 

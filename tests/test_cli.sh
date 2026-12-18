@@ -2,7 +2,7 @@
 set -eu
 
 binary=${1:?gar-servoctl path required}
-unset GAR_I2C_CONFIG GAR_SERVO_CONFIG
+unset EVV_I2C_CONFIG EVV_SERVO_CONFIG
 
 run_rejected()
 {

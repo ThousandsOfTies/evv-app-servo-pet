@@ -58,28 +58,28 @@ static int test_valid_files(void)
     char i2c_path[64];
     char servo_path[64];
     char error[512];
-    struct gar_i2c_config i2c;
-    struct gar_servo_config servos;
-    const struct gar_servo_calibration *front_right;
+    struct evv_i2c_config i2c;
+    struct evv_servo_config servos;
+    const struct evv_servo_calibration *front_right;
     int result = -1;
 
     if (temporary_csv(i2c_csv, i2c_path, sizeof(i2c_path)) != 0 ||
         temporary_csv(servo_csv, servo_path, sizeof(servo_path)) != 0) {
         return -1;
     }
-    if (check(gar_load_i2c_config(i2c_path, &i2c, error, sizeof(error)) == 0,
+    if (check(evv_load_i2c_config(i2c_path, &i2c, error, sizeof(error)) == 0,
               "valid i2c.csv") != 0 ||
         check(strcmp(i2c.device, "/dev/i2c-3") == 0 &&
                   i2c.address == 0x40U,
               "PCA9685 row selected") != 0 ||
-        check(gar_load_servo_config(servo_path, &servos, error,
+        check(evv_load_servo_config(servo_path, &servos, error,
                                     sizeof(error)) == 0,
               "valid servo-calibration.csv") != 0 ||
         check(servos.count == 3U && !servos.servos[2].calibrated,
               "uncalibrated blank row accepted") != 0) {
         goto done;
     }
-    front_right = gar_find_servo(&servos, "front-right");
+    front_right = evv_find_servo(&servos, "front-right");
     if (check(front_right != NULL && front_right->direction == -1 &&
                   front_right->neutral_us == 1450U,
               "calibration fields parsed") != 0) {
@@ -110,12 +110,12 @@ static int test_invalid_calibration(void)
         "servo-a,0,test,1,499,1500,2000,500,1\n";
     char path[64];
     char error[512];
-    struct gar_servo_config servos;
+    struct evv_servo_config servos;
 
     if (temporary_csv(invalid_csv, path, sizeof(path)) != 0) {
         return -1;
     }
-    if (check(gar_load_servo_config(path, &servos, error, sizeof(error)) != 0,
+    if (check(evv_load_servo_config(path, &servos, error, sizeof(error)) != 0,
               "invalid pulse ordering rejected") != 0) {
         (void)unlink(path);
         return -1;
@@ -125,7 +125,7 @@ static int test_invalid_calibration(void)
     if (temporary_csv(duplicate_csv, path, sizeof(path)) != 0) {
         return -1;
     }
-    if (check(gar_load_servo_config(path, &servos, error, sizeof(error)) != 0,
+    if (check(evv_load_servo_config(path, &servos, error, sizeof(error)) != 0,
               "duplicate channel rejected") != 0) {
         (void)unlink(path);
         return -1;
@@ -135,7 +135,7 @@ static int test_invalid_calibration(void)
     if (temporary_csv(unsafe_pulse_csv, path, sizeof(path)) != 0) {
         return -1;
     }
-    if (check(gar_load_servo_config(path, &servos, error, sizeof(error)) != 0,
+    if (check(evv_load_servo_config(path, &servos, error, sizeof(error)) != 0,
               "pulse outside the software envelope rejected") != 0) {
         (void)unlink(path);
         return -1;
