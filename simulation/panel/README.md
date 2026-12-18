@@ -37,7 +37,7 @@ Shadow DOM内に表示スタイルを持ち、次のように読み込めます�
 軸イベントは変化時に通知し、ゼロ軸とstopは利用側で停止として扱います。ボタンは押した瞬間のイベントです。
 `disabled` 属性で無効化、`cancel()` でポインター入力と物理パッドの受付状態をリセットできます。
 再接続時の中立確認と15%のデッドゾーンは部品側、20秒制限とサーボへの割り当ては `studio.js` 側が担当します。
-この部品自体は通信も実機制御も行いません。部品の実装は `sources/gar-tools/web-simulator/components/` で共有し、製品側には薄い互換エントリと動作の割当てを残します。
+この部品自体は通信も実機制御も行いません。部品の実装は `repos/tools/web-simulator/components/` で共有し、製品側には薄い互換エントリと動作の割当てを残します。
 
 VMなしで動くブラウザデモと、GAR bridgeからの読み取り専用ライブ表示を備えます。
 各サーボの角度、対角ペア、ウェーブ、速度変更、停止、16chのPWM詳細を確認できます。
@@ -47,7 +47,7 @@ VMなしで動くブラウザデモと、GAR bridgeからの読み取り専用�
 Productルートから起動（Python 3、追加パッケージ不要）：
 
 ```sh
-python sources/gar-tools/web-simulator/serve.py --panel sources/gar-servo-pet/simulation/panel --port 8766
+python repos/tools/web-simulator/serve.py --panel repos/app/simulation/panel --port 8766
 ```
 
 ブラウザで `http://127.0.0.1:8766` を開きます。HTMLファイルの直接オープンはES modulesの制限があるため、HTTP経由を使用してください。
@@ -90,7 +90,7 @@ the preview defaults are not hardware calibration data.
 
 ## Shared components
 
-PCA9685/SG90 の描画、PWM モデル、ゲームパッド入力、読み取り専用通信は gar-tools が所有します。
+PCA9685/SG90 の描画、PWM モデル、ゲームパッド入力、読み取り専用通信は evv-tools が所有します。
 `studio.js` は `pca9685-1.transport = bridgeClient` で製品の状態を共通部品へ渡します。
 SG90 は `controller-id` の ID で選んだ PCA9685 の状態だけを受け取り、App 名や4軸配置を知りません。
 共通部品は内部HTMLと既定CSSをShadow DOMに保持します。Productは内部classを参照せず、
@@ -99,7 +99,7 @@ PCA9685の基板はサーボと同じstageに常時表示し、compactサーボ�
 
 `index.html` の import map は Node からも解決できる submodule 相対パスを `/gar-components/` へ対応付けます。
 上記の共通サーバー、Linux bridge、VM パネルがこの URL を配信します。`python -m http.server --directory panel` は
-共有ファイルを配信しないため使いません。必要な revision の gar-tools を用意した上で起動してください。
+共有ファイルを配信しないため使いません。必要な revision の evv-tools を用意した上で起動してください。
 
 4サーボの配置、対角・ウェーブの動作、ゲームパッドの意味、校正値、VM許可コマンドは Product に残します。
 他の App は同じ部品を import し、別の `transport` と `controller-id`/`channel` 属性で組み合わせられます。
